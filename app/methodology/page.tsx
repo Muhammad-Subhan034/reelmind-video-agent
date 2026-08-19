@@ -46,6 +46,26 @@ export default function MethodologyPage() {
           bar rather than a fake instant result.
         </p>
       </div>
+
+      <div className="mt-6 rounded-sm border border-paper/12 bg-reel-raised p-6">
+        <h2 className="font-display text-xl font-bold text-paper">
+          Transcription and chapter-drafting fail independently — on purpose
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-dim">
+          Steps 2 and 3 above call two different models. Whisper (step 2)
+          runs on Hugging Face&rsquo;s free-tier inference and has been
+          reliable in testing, including on a real 4-minute video pushed
+          through both the API directly and a full browser run. The chapter
+          drafter (step 3) is a paid, routed model that has been observed to
+          intermittently fail a single request and then succeed on the very
+          next one — a transient provider hiccup, not a deterministic bug.
+          Both calls now retry once automatically. If chapter drafting still
+          fails, the app no longer throws the transcript away: you get the
+          full timestamped transcript immediately, with a &ldquo;Draft
+          chapters&rdquo; button that retries just that step — no
+          re-uploading, no re-transcribing.
+        </p>
+      </div>
     </main>
   );
 }

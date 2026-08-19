@@ -1,16 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { transcribeWithTimestamps, hfChat, nliEntailment } from "@/lib/hf";
-import { insertVideoRun, type Chapter } from "@/lib/db";
+import { transcribeWithTimestamps } from "@/lib/hf";
+import { draftChapters } from "@/lib/chapters";
+import { insertVideoRun } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const maxDuration = 90;
-
-function fmtTime(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
 
 export async function POST(req: NextRequest) {
   const form = await req.formData();
@@ -29,73 +24,28 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Numbered lines rather than raw timestamps in the prompt: asking an 8B model
-  // to precisely reproduce a decimal number like "16.06" in its JSON output is
-  // unreliable in practice (it defaulted every chapter to 0 in testing) — asking
-  // it to pick a line INDEX it only needs to copy a small integer, then we look
-  // up the real timestamp for that line ourselves, deterministically.
-  const transcriptText = chunks.map((c, i) => `[${i}] (${fmtTime(c.start)}) ${c.text}`).join("\n");
-
-  const raw = await hfChat(
-    [
-      {
-        role: "system",
-        content:
-          'Given a numbered, timestamped transcript, group it into 3-5 logical chapters. Each chapter\'s "startLine" must be the integer index of the transcript line where that chapter begins — copy the number in brackets exactly, do not invent one. Respond as JSON: {"chapters": [{"startLine": number, "label": string, "summary": string}]}. The label is a short title (3-6 words); the summary is one sentence, grounded only in what the transcript actually says. No markdown, no commentary.',
-      },
-      { role: "user", content: transcriptText },
-    ],
-    { maxTokens: 500 }
-  );
-
-  if (!raw) {
-    return NextResponse.json({ error: "The chapter-drafting model call failed — try again." }, { status: 502 });
+  // Chapter drafting depends on a separate, occasionally flaky paid LLM
+  // provider — a real transcript that took a while to produce is too
+  // valuable to throw away just because that last step hiccupped. Return
+  // the transcript either way; the client offers a "Draft chapters" retry
+  // that reuses it without re-transcribing.
+  const draft = await draftChapters(chunks);
+  if (!draft.ok) {
+    return NextResponse.json({
+      run: null,
+      transcriptChunks: chunks,
+      title,
+      chaptersError: draft.error,
+    });
   }
-
-  let draftChapters: { startLine: number; label: string; summary: string }[] = [];
-  try {
-    const cleaned = raw.replace(/```json|```/g, "").trim();
-    draftChapters = JSON.parse(cleaned).chapters ?? [];
-  } catch {
-    return NextResponse.json({ error: "Could not parse the drafted chapters — try again." }, { status: 502 });
-  }
-  draftChapters = draftChapters
-    .filter((ch) => Number.isInteger(ch.startLine) && ch.startLine >= 0 && ch.startLine < chunks.length)
-    .sort((a, b) => a.startLine - b.startLine);
-
-  if (draftChapters.length === 0) {
-    return NextResponse.json(
-      { error: "The model didn't return any valid chapter markers — try again." },
-      { status: 502 }
-    );
-  }
-
-  const chapters: Chapter[] = await Promise.all(
-    draftChapters.map(async (ch, i): Promise<Chapter> => {
-      const nextLine = draftChapters[i + 1]?.startLine ?? chunks.length;
-      const segment = chunks
-        .slice(ch.startLine, nextLine)
-        .map((c) => c.text)
-        .join(" ")
-        .trim();
-      const premise = segment || chunks.map((c) => c.text).join(" ");
-      const score = await nliEntailment(premise, ch.summary);
-      return { time: chunks[ch.startLine].start, label: ch.label, summary: ch.summary, entailmentScore: score };
-    })
-  );
-
-  const scored = chapters.filter((c) => c.entailmentScore !== null);
-  const faithfulnessScore = scored.length
-    ? scored.reduce((sum, c) => sum + (c.entailmentScore ?? 0), 0) / scored.length
-    : 0;
 
   const now = new Date().toISOString();
   const run = {
     id: randomUUID(),
     title,
     chunkCount: chunks.length,
-    chapters,
-    faithfulnessScore,
+    chapters: draft.chapters,
+    faithfulnessScore: draft.faithfulnessScore,
     createdAt: now,
   };
   await insertVideoRun(run);

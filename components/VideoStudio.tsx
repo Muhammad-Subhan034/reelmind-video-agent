@@ -5,6 +5,7 @@ import { extractAudioFromVideo } from "@/lib/extract-audio";
 
 type Chapter = { time: number; label: string; summary: string; entailmentScore: number | null };
 type Run = { title: string; chapters: Chapter[]; faithfulnessScore: number };
+type TranscriptChunk = { text: string; start: number; end: number | null };
 
 function fmtTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -26,13 +27,20 @@ export default function VideoStudio() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<Run | null>(null);
+  const [transcript, setTranscript] = useState<TranscriptChunk[] | null>(null);
+  const [chaptersError, setChaptersError] = useState<string | null>(null);
+  const [draftingChapters, setDraftingChapters] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<string>("Untitled video");
 
   function handleFile(f: File) {
     setFile(f);
     setVideoUrl(URL.createObjectURL(f));
     setRun(null);
+    setTranscript(null);
+    setChaptersError(null);
     setError(null);
     setStage("idle");
   }
@@ -41,8 +49,11 @@ export default function VideoStudio() {
     if (!file || !videoRef.current) return;
     setError(null);
     setRun(null);
+    setTranscript(null);
+    setChaptersError(null);
     setStage("extracting");
     setProgress(0);
+    titleRef.current = file.name.replace(/\.[^.]+$/, "");
 
     try {
       const audioBlob = await extractAudioFromVideo(videoRef.current, setProgress);
@@ -50,15 +61,40 @@ export default function VideoStudio() {
 
       const form = new FormData();
       form.append("audio", audioBlob, "audio.webm");
-      form.append("title", file.name.replace(/\.[^.]+$/, ""));
+      form.append("title", titleRef.current);
       const res = await fetch("/api/summarize", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Processing failed");
-      setRun(data.run);
+      setTranscript(data.transcriptChunks ?? null);
+      if (data.run) {
+        setRun(data.run);
+      } else {
+        setChaptersError(data.chaptersError || "Chapter drafting failed.");
+      }
       setStage("done");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setStage("idle");
+    }
+  }
+
+  async function retryChapters() {
+    if (!transcript) return;
+    setDraftingChapters(true);
+    setChaptersError(null);
+    try {
+      const res = await fetch("/api/chapters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chunks: transcript, title: titleRef.current }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Chapter drafting failed.");
+      setRun(data.run);
+    } catch (err) {
+      setChaptersError(err instanceof Error ? err.message : "Chapter drafting failed.");
+    } finally {
+      setDraftingChapters(false);
     }
   }
 
@@ -119,6 +155,7 @@ export default function VideoStudio() {
                   setVideoUrl(null);
                   setFile(null);
                   setRun(null);
+                  setTranscript(null);
                 }}
                 className="rounded-sm border border-paper/20 px-4 py-2 font-mono text-[12px] uppercase tracking-wide text-paper"
               >
@@ -138,37 +175,92 @@ export default function VideoStudio() {
         {error && <p className="mt-3 text-sm text-flagged">{error}</p>}
       </div>
 
-      {run && (
+      {transcript && (
         <div className="mt-8 space-y-6">
-          <div className="rounded-sm border border-paper/12 bg-reel-raised p-6">
-            <p className="font-mono text-[11px] uppercase tracking-wide text-dim">
-              Overall faithfulness
-            </p>
-            <p className={`mt-2 font-display text-4xl font-extrabold ${scoreTone(run.faithfulnessScore)}`}>
-              {Math.round(run.faithfulnessScore * 100)}%
-            </p>
-          </div>
+          {run ? (
+            <div className="rounded-sm border border-paper/12 bg-reel-raised p-6">
+              <p className="font-mono text-[11px] uppercase tracking-wide text-dim">
+                Overall faithfulness
+              </p>
+              <p className={`mt-2 font-display text-4xl font-extrabold ${scoreTone(run.faithfulnessScore)}`}>
+                {Math.round(run.faithfulnessScore * 100)}%
+              </p>
+              <p className="mt-2 text-xs text-dim">
+                Each chapter summary below is independently checked against the transcript
+                segment it claims to summarize — this is what that score measures.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-sm border border-flagged/30 bg-reel-raised p-6">
+              <p className="text-sm text-paper">
+                Transcript succeeded, but chapter drafting didn&rsquo;t —{" "}
+                <span className="text-dim">{chaptersError}</span>
+              </p>
+              <p className="mt-1 text-xs text-dim">
+                Chapter drafting depends on a separate model call that occasionally hiccups; the
+                transcript below is unaffected — retry just the chapters, no need to re-upload.
+              </p>
+              <button
+                onClick={retryChapters}
+                disabled={draftingChapters}
+                className="mt-4 rounded-sm bg-marker px-4 py-2 font-mono text-[12px] uppercase tracking-wide text-reel disabled:opacity-50"
+              >
+                {draftingChapters ? "Drafting…" : "Draft chapters"}
+              </button>
+            </div>
+          )}
+
+          {run && (
+            <div className="rounded-sm border border-paper/12 bg-reel-raised p-6">
+              <h2 className="font-display text-xl font-bold text-paper">Chapters</h2>
+              <div className="mt-4 space-y-3">
+                {run.chapters.map((ch, i) => (
+                  <button
+                    key={i}
+                    onClick={() => seekTo(ch.time)}
+                    className="flex w-full items-start gap-4 rounded-sm border border-paper/10 p-3 text-left hover:border-marker/50"
+                  >
+                    <span className="font-mono text-sm text-marker">{fmtTime(ch.time)}</span>
+                    <span className="flex-1">
+                      <span className="block font-medium text-paper">{ch.label}</span>
+                      <span className="block text-sm text-dim">{ch.summary}</span>
+                    </span>
+                    <span className={`shrink-0 font-mono text-xs ${scoreTone(ch.entailmentScore)}`}>
+                      {ch.entailmentScore === null ? "—" : `${Math.round(ch.entailmentScore * 100)}%`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="rounded-sm border border-paper/12 bg-reel-raised p-6">
-            <h2 className="font-display text-xl font-bold text-paper">Chapters</h2>
-            <div className="mt-4 space-y-3">
-              {run.chapters.map((ch, i) => (
-                <button
-                  key={i}
-                  onClick={() => seekTo(ch.time)}
-                  className="flex w-full items-start gap-4 rounded-sm border border-paper/10 p-3 text-left hover:border-marker/50"
-                >
-                  <span className="font-mono text-sm text-marker">{fmtTime(ch.time)}</span>
-                  <span className="flex-1">
-                    <span className="block font-medium text-paper">{ch.label}</span>
-                    <span className="block text-sm text-dim">{ch.summary}</span>
-                  </span>
-                  <span className={`shrink-0 font-mono text-xs ${scoreTone(ch.entailmentScore)}`}>
-                    {ch.entailmentScore === null ? "—" : `${Math.round(ch.entailmentScore * 100)}%`}
-                  </span>
-                </button>
-              ))}
-            </div>
+            <button
+              onClick={() => setShowTranscript((v) => !v)}
+              className="flex w-full items-center justify-between text-left"
+            >
+              <h2 className="font-display text-xl font-bold text-paper">
+                Full transcript
+                <span className="ml-2 font-mono text-xs font-normal text-dim">
+                  {transcript.length} lines
+                </span>
+              </h2>
+              <span className="font-mono text-dim">{showTranscript ? "hide" : "show"}</span>
+            </button>
+            {showTranscript && (
+              <div className="mt-4 max-h-96 space-y-1 overflow-y-auto">
+                {transcript.map((c, i) => (
+                  <button
+                    key={i}
+                    onClick={() => seekTo(c.start)}
+                    className="flex w-full items-start gap-3 rounded-sm px-2 py-1.5 text-left hover:bg-reel"
+                  >
+                    <span className="shrink-0 font-mono text-xs text-marker">{fmtTime(c.start)}</span>
+                    <span className="text-sm text-dim">{c.text}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

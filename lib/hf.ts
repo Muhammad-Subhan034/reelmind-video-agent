@@ -5,7 +5,27 @@ const NLI_MODEL = process.env.HF_NLI_MODEL || "facebook/bart-large-mnli";
 
 export type TranscriptChunk = { text: string; start: number; end: number | null };
 
+/** This account's HF Inference Providers calls (the `hfChat` novita route,
+ *  and TTS in the sibling Zaban project) have been observed to intermittently
+ *  502/402 for a single request and then succeed on the very next one — a
+ *  transient provider hiccup, not a deterministic failure. One retry with a
+ *  short backoff turns that from a hard user-facing failure into an invisible
+ *  blip, confirmed by direct testing against the live provider. */
+async function withRetry<T>(fn: () => Promise<T | null>, attempts = 2): Promise<T | null> {
+  let last: T | null = null;
+  for (let i = 0; i < attempts; i++) {
+    last = await fn();
+    if (last !== null) return last;
+    if (i < attempts - 1) await new Promise((r) => setTimeout(r, 1200));
+  }
+  return last;
+}
+
 export async function transcribeWithTimestamps(base64Audio: string): Promise<TranscriptChunk[] | null> {
+  return withRetry(() => transcribeOnce(base64Audio));
+}
+
+async function transcribeOnce(base64Audio: string): Promise<TranscriptChunk[] | null> {
   const token = process.env.HUGGINGFACE_API_TOKEN;
   if (!token) return null;
   try {
@@ -13,7 +33,7 @@ export async function transcribeWithTimestamps(base64Audio: string): Promise<Tra
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ inputs: base64Audio, parameters: { return_timestamps: true } }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(75_000),
     });
     if (!res.ok) {
       console.error("Whisper error", res.status, await res.text());
@@ -36,6 +56,13 @@ export async function transcribeWithTimestamps(base64Audio: string): Promise<Tra
 export async function hfChat(
   messages: { role: "system" | "user" | "assistant"; content: string }[],
   opts: { maxTokens?: number; temperature?: number } = {}
+): Promise<string | null> {
+  return withRetry(() => hfChatOnce(messages, opts));
+}
+
+async function hfChatOnce(
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  opts: { maxTokens?: number; temperature?: number }
 ): Promise<string | null> {
   const token = process.env.HUGGINGFACE_API_TOKEN;
   if (!token) return null;

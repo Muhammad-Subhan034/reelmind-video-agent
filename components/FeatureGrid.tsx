@@ -5,7 +5,7 @@ const FEATURES = [
   {
     href: "/watch",
     title: "Upload & watch",
-    body: "A real video player with clickable, timestamped chapters generated from the actual audio.",
+    body: "A real video player with clickable, timestamped chapters, plus the full searchable transcript underneath — click any line to jump straight there.",
   },
   {
     href: "/methodology",
