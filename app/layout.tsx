@@ -3,6 +3,8 @@ import { Archivo, Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import SmoothScrollProvider from "@/components/SmoothScrollProvider";
 import GrainOverlay from "@/components/GrainOverlay";
+import ScrubProgress from "@/components/ScrubProgress";
+import ScrubCursor from "@/components/ScrubCursor";
 import Nav from "@/components/Nav";
 
 const archivo = Archivo({
@@ -35,6 +37,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-reel text-paper font-body antialiased">
         <SmoothScrollProvider>
           <GrainOverlay />
+          <ScrubProgress />
+          <ScrubCursor />
           <Nav />
           {children}
         </SmoothScrollProvider>

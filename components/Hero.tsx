@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import Link from "next/link";
 import TimelineReveal from "./TimelineReveal";
+import WaveformField from "./WaveformField";
 
 export default function Hero() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -45,7 +46,8 @@ export default function Hero() {
   }, []);
 
   return (
-    <section ref={rootRef} className="mx-auto max-w-6xl px-6 pb-20 pt-16 md:pt-24">
+    <section ref={rootRef} className="relative mx-auto max-w-6xl px-6 pb-20 pt-16 md:pt-24">
+      <WaveformField />
       <div className="grid items-center gap-16 md:grid-cols-[1.1fr_0.9fr]">
         <div>
           <p
@@ -73,13 +75,15 @@ export default function Hero() {
           <div data-hero-fade className="mt-9 flex flex-wrap items-center gap-4">
             <Link
               href="/watch"
-              className="rounded-sm bg-marker px-6 py-3 font-mono text-[13px] uppercase tracking-wide text-reel transition-transform hover:-translate-y-0.5"
+              data-cursor-hover
+              className="sheen rounded-sm bg-marker px-6 py-3 font-mono text-[13px] uppercase tracking-wide text-reel transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-10px_var(--marker)]"
             >
               Upload a video →
             </Link>
             <Link
               href="/methodology"
-              className="rounded-sm border border-paper/20 px-6 py-3 font-mono text-[13px] uppercase tracking-wide text-paper transition-colors hover:bg-reel-raised"
+              data-cursor-hover
+              className="rounded-sm border border-paper/20 px-6 py-3 font-mono text-[13px] uppercase tracking-wide text-paper transition-colors hover:border-marker/50 hover:bg-reel-raised"
             >
               How it processes
             </Link>

@@ -16,7 +16,11 @@ export default function Nav() {
   return (
     <header className="sticky top-0 z-50 border-b border-paper/10 bg-reel/97">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <Link href="/" className="font-display text-lg font-extrabold uppercase tracking-tight text-paper">
+        <Link
+          href="/"
+          data-cursor-hover
+          className="font-display text-lg font-extrabold uppercase tracking-tight text-paper"
+        >
           Reelmind
         </Link>
         <nav className="flex items-center gap-1 font-mono text-[13px] uppercase tracking-wide">
@@ -26,8 +30,9 @@ export default function Nav() {
               <Link
                 key={link.href}
                 href={link.href}
+                data-cursor-hover
                 className={`rounded-sm px-3 py-1.5 transition-colors ${
-                  active ? "bg-marker text-reel" : "text-dim hover:bg-reel-raised"
+                  active ? "bg-marker text-reel" : "nav-link text-dim hover:bg-reel-raised"
                 }`}
               >
                 {link.label}

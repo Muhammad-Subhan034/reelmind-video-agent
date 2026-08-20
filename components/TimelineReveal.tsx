@@ -52,7 +52,7 @@ export default function TimelineReveal() {
       </p>
 
       <div className="relative mt-6 h-1.5 rounded-full bg-paper/10">
-        <div ref={playheadRef} className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-marker shadow-[0_0_0_4px_var(--marker-soft)]" />
+        <div ref={playheadRef} className="animate-marker-pulse absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-marker" />
         {CHAPTERS.map((ch, i) => (
           <div
             key={ch.time}

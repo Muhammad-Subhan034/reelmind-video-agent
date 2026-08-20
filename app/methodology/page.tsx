@@ -1,3 +1,5 @@
+import Reveal from "@/components/Reveal";
+
 const STEPS = [
   {
     title: "1. Extract audio, client-side",
@@ -20,52 +22,60 @@ const STEPS = [
 export default function MethodologyPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
-      <p className="font-mono text-[11px] uppercase tracking-widest text-marker">Methodology</p>
-      <h1 className="mt-3 font-display text-4xl font-extrabold uppercase text-paper md:text-5xl">
+      <Reveal as="p" className="font-mono text-[11px] uppercase tracking-widest text-marker">
+        Methodology
+      </Reveal>
+      <Reveal as="h1" className="mt-3 font-display text-4xl font-extrabold uppercase text-paper md:text-5xl">
         How it actually works.
-      </h1>
-      <p className="mt-4 max-w-2xl text-dim">
+      </Reveal>
+      <Reveal as="p" delay={0.05} className="mt-4 max-w-2xl text-dim">
         Nothing about the extraction or the verification is a black box.
-      </p>
+      </Reveal>
 
       <div className="mt-10 space-y-6">
-        {STEPS.map((step) => (
-          <div key={step.title} className="rounded-sm border border-paper/12 bg-reel-raised p-6">
-            <h2 className="font-display text-xl font-bold text-paper">{step.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-dim">{step.body}</p>
-          </div>
+        {STEPS.map((step, i) => (
+          <Reveal key={step.title} delay={i * 0.05} variant="scrub-wipe">
+            <div className="card-glow rounded-sm border border-paper/12 bg-reel-raised p-6">
+              <h2 className="font-display text-xl font-bold text-paper">{step.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-dim">{step.body}</p>
+            </div>
+          </Reveal>
         ))}
       </div>
 
-      <div className="mt-6 rounded-sm border border-marker/25 bg-marker-soft/40 p-6">
-        <h2 className="font-display text-xl font-bold text-paper">A real constraint, not hidden</h2>
-        <p className="mt-2 text-sm leading-relaxed text-dim">
-          captureStream() is a live tap — extracting audio takes as long as
-          the video itself plays, not an instant upload. That&rsquo;s why
-          longer clips take longer to process, shown honestly as a progress
-          bar rather than a fake instant result.
-        </p>
-      </div>
+      <Reveal variant="scale-in">
+        <div className="mt-6 card-glow rounded-sm border border-marker/25 bg-marker-soft/40 p-6">
+          <h2 className="font-display text-xl font-bold text-paper">A real constraint, not hidden</h2>
+          <p className="mt-2 text-sm leading-relaxed text-dim">
+            captureStream() is a live tap — extracting audio takes as long as
+            the video itself plays, not an instant upload. That&rsquo;s why
+            longer clips take longer to process, shown honestly as a progress
+            bar rather than a fake instant result.
+          </p>
+        </div>
+      </Reveal>
 
-      <div className="mt-6 rounded-sm border border-paper/12 bg-reel-raised p-6">
-        <h2 className="font-display text-xl font-bold text-paper">
-          Transcription and chapter-drafting fail independently — on purpose
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-dim">
-          Steps 2 and 3 above call two different models. Whisper (step 2)
-          runs on Hugging Face&rsquo;s free-tier inference and has been
-          reliable in testing, including on a real 4-minute video pushed
-          through both the API directly and a full browser run. The chapter
-          drafter (step 3) is a paid, routed model that has been observed to
-          intermittently fail a single request and then succeed on the very
-          next one — a transient provider hiccup, not a deterministic bug.
-          Both calls now retry once automatically. If chapter drafting still
-          fails, the app no longer throws the transcript away: you get the
-          full timestamped transcript immediately, with a &ldquo;Draft
-          chapters&rdquo; button that retries just that step — no
-          re-uploading, no re-transcribing.
-        </p>
-      </div>
+      <Reveal variant="scale-in" delay={0.05}>
+        <div className="mt-6 card-glow rounded-sm border border-paper/12 bg-reel-raised p-6">
+          <h2 className="font-display text-xl font-bold text-paper">
+            Transcription and chapter-drafting fail independently — on purpose
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-dim">
+            Steps 2 and 3 above call two different models. Whisper (step 2)
+            runs on Hugging Face&rsquo;s free-tier inference and has been
+            reliable in testing, including on a real 4-minute video pushed
+            through both the API directly and a full browser run. The chapter
+            drafter (step 3) is a paid, routed model that has been observed to
+            intermittently fail a single request and then succeed on the very
+            next one — a transient provider hiccup, not a deterministic bug.
+            Both calls now retry once automatically. If chapter drafting still
+            fails, the app no longer throws the transcript away: you get the
+            full timestamped transcript immediately, with a &ldquo;Draft
+            chapters&rdquo; button that retries just that step — no
+            re-uploading, no re-transcribing.
+          </p>
+        </div>
+      </Reveal>
     </main>
   );
 }

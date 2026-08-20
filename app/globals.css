@@ -89,6 +89,70 @@ body {
   z-index: 60;
 }
 
+/* Shared hover polish for cards — a marker-tinted border glow, used across
+   FeatureGrid, ProcessSection, and the evals/history/methodology pages so
+   every card in the site reads as part of the same system. */
+.card-glow {
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+}
+.card-glow:hover {
+  border-color: color-mix(in srgb, var(--marker) 55%, transparent);
+  box-shadow: 0 0 36px -16px var(--marker);
+}
+
+/* A light sweep on hover — like a lens catching the marker light. */
+.sheen {
+  position: relative;
+  overflow: hidden;
+}
+.sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 42%, rgba(243, 237, 228, 0.14) 50%, transparent 58%);
+  transform: translateX(-130%);
+  transition: transform 0.75s ease;
+  pointer-events: none;
+}
+.sheen:hover::after {
+  transform: translateX(130%);
+}
+
+/* Underline-style wipe for nav links, growing from the left like a scrub. */
+.nav-link {
+  position: relative;
+}
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 3px;
+  height: 1px;
+  background: var(--marker);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease);
+}
+.nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* A slow idle breathe on the hero playhead once it lands, so the signature
+   timeline moment still feels alive after its entrance finishes. */
+@keyframes marker-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px var(--marker-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 8px var(--marker-soft);
+  }
+}
+.animate-marker-pulse {
+  animation: marker-pulse 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mask i {
     transform: none !important;

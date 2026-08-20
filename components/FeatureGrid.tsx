@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Reveal from "./Reveal";
+import TiltCard from "./TiltCard";
 
 const FEATURES = [
   {
@@ -32,19 +33,22 @@ export default function FeatureGrid() {
       </Reveal>
       <div className="mt-10 grid gap-6 md:grid-cols-2">
         {FEATURES.map((feature, i) => (
-          <Reveal key={feature.href} delay={i * 0.05}>
-            <Link
-              href={feature.href}
-              className="group block h-full rounded-sm border border-paper/12 bg-reel-raised p-7 transition-colors hover:border-paper/25"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-2xl font-bold text-paper">{feature.title}</h3>
-                <span className="font-mono text-dim transition-transform group-hover:translate-x-1">
-                  →
-                </span>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-dim">{feature.body}</p>
-            </Link>
+          <Reveal key={feature.href} delay={i * 0.05} variant={i % 2 === 0 ? "scale-in" : "scrub-wipe"}>
+            <TiltCard className="card-glow h-full rounded-sm border border-paper/12 bg-reel-raised">
+              <Link
+                href={feature.href}
+                data-cursor-hover
+                className="sheen group block h-full rounded-sm p-7"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-2xl font-bold text-paper">{feature.title}</h3>
+                  <span className="font-mono text-marker transition-transform group-hover:translate-x-1">
+                    →
+                  </span>
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-dim">{feature.body}</p>
+              </Link>
+            </TiltCard>
           </Reveal>
         ))}
       </div>
