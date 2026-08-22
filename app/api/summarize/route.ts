@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { transcribeWithTimestamps } from "@/lib/hf";
+import { transcribeWithTimestamps, getLastHfFailureReason } from "@/lib/hf";
 import { draftChapters } from "@/lib/chapters";
 import { insertVideoRun } from "@/lib/db";
 
@@ -18,10 +18,12 @@ export async function POST(req: NextRequest) {
 
   const chunks = await transcribeWithTimestamps(base64);
   if (!chunks || chunks.length === 0) {
-    return NextResponse.json(
-      { error: "Transcription failed or the audio had no detectable speech." },
-      { status: 422 }
-    );
+    const reason = getLastHfFailureReason();
+    const error =
+      reason === "credits"
+        ? "The transcription model is temporarily unavailable — Hugging Face's shared inference credit for this account is exhausted. This isn't about your video; it needs the account owner to add credit or wait for the next reset."
+        : "Transcription failed or the audio had no detectable speech.";
+    return NextResponse.json({ error, reason: reason ?? "empty" }, { status: 422 });
   }
 
   // Chapter drafting depends on a separate, occasionally flaky paid LLM

@@ -5,6 +5,18 @@ const NLI_MODEL = process.env.HF_NLI_MODEL || "facebook/bart-large-mnli";
 
 export type TranscriptChunk = { text: string; start: number; end: number | null };
 
+/** Set whenever an HF call fails, so the API route can tell "the provider's
+ *  shared credit pool is empty" (billing, needs the account owner) apart
+ *  from "the model genuinely returned nothing" (an actual audio/content
+ *  problem) instead of blaming the user's input for an outage. Read
+ *  immediately after the call that might have set it — good enough for a
+ *  demo-grade app's request volume, not meant to survive real concurrency. */
+export type HfFailureReason = "credits" | "error" | null;
+let lastFailureReason: HfFailureReason = null;
+export function getLastHfFailureReason(): HfFailureReason {
+  return lastFailureReason;
+}
+
 /** This account's HF Inference Providers calls (the `hfChat` novita route,
  *  and TTS in the sibling Zaban project) have been observed to intermittently
  *  502/402 for a single request and then succeed on the very next one — a
@@ -36,12 +48,15 @@ async function transcribeOnce(base64Audio: string): Promise<TranscriptChunk[] | 
       signal: AbortSignal.timeout(75_000),
     });
     if (!res.ok) {
-      console.error("Whisper error", res.status, await res.text());
+      const body = await res.text();
+      console.error("Whisper error", res.status, body);
+      lastFailureReason = res.status === 402 ? "credits" : "error";
       return null;
     }
     const data = await res.json();
     const chunks = data?.chunks;
     if (!Array.isArray(chunks)) return null;
+    lastFailureReason = null;
     return chunks.map((c: { text: string; timestamp: [number, number | null] }) => ({
       text: c.text.trim(),
       start: c.timestamp?.[0] ?? 0,
@@ -49,6 +64,7 @@ async function transcribeOnce(base64Audio: string): Promise<TranscriptChunk[] | 
     }));
   } catch (err) {
     console.error("Whisper call failed", err);
+    lastFailureReason = "error";
     return null;
   }
 }
@@ -79,13 +95,17 @@ async function hfChatOnce(
       signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) {
-      console.error("HF router error", res.status, await res.text());
+      const body = await res.text();
+      console.error("HF router error", res.status, body);
+      lastFailureReason = res.status === 402 ? "credits" : "error";
       return null;
     }
     const data = await res.json();
+    lastFailureReason = null;
     return data?.choices?.[0]?.message?.content?.trim() ?? null;
   } catch (err) {
     console.error("HF router call failed", err);
+    lastFailureReason = "error";
     return null;
   }
 }

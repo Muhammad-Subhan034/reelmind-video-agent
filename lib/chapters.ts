@@ -1,4 +1,4 @@
-import { hfChat, nliEntailment, type TranscriptChunk } from "@/lib/hf";
+import { hfChat, nliEntailment, getLastHfFailureReason, type TranscriptChunk } from "@/lib/hf";
 import type { Chapter } from "@/lib/db";
 
 function fmtTime(seconds: number): string {
@@ -36,7 +36,12 @@ export async function draftChapters(chunks: TranscriptChunk[]): Promise<ChapterD
   );
 
   if (!raw) {
-    return { ok: false, error: "The chapter-drafting model call failed — try again." };
+    const reason = getLastHfFailureReason();
+    const error =
+      reason === "credits"
+        ? "The chapter-drafting model is temporarily unavailable — Hugging Face's shared inference credit for this account is exhausted. Retry once the account owner adds credit or the next reset happens."
+        : "The chapter-drafting model call failed — try again.";
+    return { ok: false, error };
   }
 
   let draft: { startLine: number; label: string; summary: string }[] = [];
